@@ -1,0 +1,24 @@
+# Dependencias base para el backend (Python 3.12 recomendado; evita 3.13 para la ruta CUDA)
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# Manejo en memoria y procesamiento de PDFs
+PyMuPDF>=1.23.0
+
+# Generación de exportaciones a diapositivas
+python-pptx>=0.6.23
+
+# Manipulacion auxiliar de imágenes y visuales
+Pillow>=10.2.0
+numpy>=1.24.0
+
+# Motor de IA local: Gemma 4 via GGUF (llama-server nativo)
+huggingface_hub>=0.24.0
+
+# Linters y herramientas de calidad
+ruff
+mypy
+
+# IA Generativa Cloud Fallback (Google Gemini/Gemma API)
+google-genai>=1.0.0

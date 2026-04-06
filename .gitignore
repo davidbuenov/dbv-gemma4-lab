@@ -1,0 +1,29 @@
+# ── Entorno local ──────────────────────────────────────────
+.env
+
+# ── Entorno virtual Python ─────────────────────────────────
+backend/venv/
+
+# ── Modelos (archivos grandes, van en otro lado) ────────────
+models/*.gguf
+
+# ── Binarios descargados ────────────────────────────────────
+backend/bin/
+
+# ── Cache Python ───────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+
+# ── Logs ──────────────────────────────────────────────────
+logs/
+*.log
+
+# ── Documentacion privada (no sincronizar) ───────────────
+docs_david/
+
+# ── Editor / OS ───────────────────────────────────────────
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<!-- =============================================================================
+gemma4-lab — Interfaz web del chatbot multimodal local
+Copyright (c) 2026 David Bueno Vallejo · https://davidbuenov.com
+Licensed under the MIT License. See LICENSE for details.
+============================================================================= -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemma 4 Vision — Chatbot</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <h1>🤖 Gemma 4 Vision</h1>
+    <div class="header-sub">dbv-pdf2deck · llama-server :8080</div>
+  </div>
+  <div class="header-actions">
+    <span id="profile-pill" class="profile-pill" title="Perfil de sistema activo"></span>
+    <button class="mode-pill" id="think-toggle-btn" type="button" title="Activa el modo de razonamiento para los siguientes mensajes" aria-pressed="false">🧠 Razonamiento: OFF</button>
+    <div class="status-pill">
+      <div class="dot checking" id="dot"></div>
+      <span id="status-txt">Comprobando…</span>
+    </div>
+    <button class="btn-sm" id="open-setup-btn">⚙ Perfil</button>
+    <button class="btn-sm" id="clear-chat-btn" title="Reinicia la conversacion actual y conserva el perfil activo">🗑 Limpiar</button>
+  </div>
+</div>
+
+<div class="setup-screen" id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-head">
+      <h2>Configura tu sesión de Gemma 4</h2>
+      <p>Elige un perfil de prompt o edítalo manualmente. Este prompt se aplicará como mensaje de sistema para toda la sesión actual. Si lo cambias desde el chat, la conversación continúa y la nueva personalidad se usa en los siguientes turnos.</p>
+    </div>
+    <div class="setup-tabs">
+      <button type="button" class="setup-tab-btn active" id="stab-simple">🚀 Inicio rápido</button>
+      <button type="button" class="setup-tab-btn" id="stab-advanced">⚙ Avanzado</button>
+    </div>
+    <div class="setup-body">
+
+      <!-- TAB SIMPLE -->
+      <div id="tab-simple" class="setup-tab-panel active">
+        <div>
+          <div class="simple-role-title">¿Con qué asistente quieres hablar hoy?</div>
+          <select id="prompt-preset-simple" class="setup-select"></select>
+          <div id="prompt-preset-description-simple" class="setup-help simple-desc"></div>
+        </div>
+
+        <div id="simple-custom-editor" class="simple-custom-editor">
+          <div class="simple-custom-header">Edicion rapida del personalizado</div>
+          <div>
+            <label class="setup-label" for="simple-custom-name">Nombre del perfil</label>
+            <input id="simple-custom-name" class="setup-input" type="text" placeholder="Mi perfil personalizado">
+          </div>
+          <div>
+            <label class="setup-label" for="simple-custom-prompt">Prompt</label>
+            <textarea id="simple-custom-prompt" class="setup-prompt simple-custom-prompt" spellcheck="false"></textarea>
+          </div>
+          <div class="setup-help">Si necesitas ID exportable, checklist, mejoras de Gemma y ajustes finos, usa la pestaña Avanzado.</div>
+        </div>
+
+        <details class="simple-prompt-details">
+          <summary>Ver prompt que se aplicará…</summary>
+          <textarea id="simple-prompt-preview" class="setup-prompt simple-prompt-preview" readonly tabindex="-1"></textarea>
+        </details>
+        <div class="setup-actions setup-actions-center">
+          <button class="btn-primary btn-cta" type="button" id="simple-apply-btn">Empezar chat</button>
+        </div>
+      </div>
+
+      <!-- TAB AVANZADO -->
+      <div id="tab-advanced" class="setup-tab-panel">
+      <div>
+        <label class="setup-label" for="prompt-preset">Perfil de prompt</label>
+        <select id="prompt-preset" class="setup-select"></select>
+        <div id="prompt-preset-description" class="setup-help"></div>
+      </div>
+
+      <div>
+        <label class="setup-label" for="system-prompt-box">Prompt de sistema (editable)</label>
+        <textarea id="system-prompt-box" class="setup-prompt" spellcheck="false"></textarea>
+        <div class="setup-help">Puedes editar un preset existente, crear uno nuevo desde cero o escribir una idea breve como "experto en marketing B2B" y dejar que Gemma la convierta en un prompt completo.</div>
+        <div class="setup-help">Si activas el modo de razonamiento, el cliente añadirá automáticamente el token <code>&lt;|think|&gt;</code> al inicio del mensaje de sistema al enviar los siguientes turnos.</div>
+      </div>
+
+      <div id="custom-prompt-meta" class="custom-prompt-meta">
+        <div class="setup-label">Prompt personalizado</div>
+        <div class="custom-prompt-grid">
+          <div>
+            <label class="setup-label" for="custom-prompt-name">Nombre</label>
+            <input id="custom-prompt-name" class="setup-input" type="text" placeholder="Prompt personalizado">
+          </div>
+          <div>
+            <label class="setup-label" for="custom-prompt-id">ID exportable</label>
+            <input id="custom-prompt-id" class="setup-input" type="text" placeholder="prompt_personalizado">
+          </div>
+        </div>
+        <div>
+          <label class="setup-label" for="custom-prompt-description">Descripcion</label>
+          <input id="custom-prompt-description" class="setup-input" type="text" placeholder="Preset personalizado creado en el editor.">
+        </div>
+        <div class="setup-help">Este bloque define como se llamará tu prompt personalizado en el perfil y al exportarlo a JSON.</div>
+      </div>
+
+      <div class="framework-box" aria-live="polite">
+        <div class="setup-label">Guia para crear un system prompt robusto</div>
+        <div class="framework-grid">
+          <div class="framework-card">
+            <h3>Marco RCTF</h3>
+            <ul>
+              <li><strong>R:</strong> Rol del asistente</li>
+              <li><strong>C:</strong> Contexto y limites</li>
+              <li><strong>T:</strong> Tarea principal</li>
+              <li><strong>F:</strong> Formato exacto de salida</li>
+            </ul>
+          </div>
+          <div class="framework-card">
+            <h3>Adaptacion Gemma 4 Vision</h3>
+            <ul>
+              <li>Explica como tratar imagen + texto</li>
+              <li>Define manejo de incertidumbre (confidence)</li>
+              <li>Pide pasos verificables antes de concluir</li>
+              <li>Fija salida estructurada para automatizacion</li>
+            </ul>
+          </div>
+        </div>
+        <div class="framework-actions">
+          <button class="btn-ghost" type="button" id="new-prompt-btn">Nuevo prompt</button>
+          <button class="btn-ghost" type="button" id="insert-rctf-btn">Cargar plantilla RCTF</button>
+        </div>
+
+        <div class="prompt-checklist-box">
+          <div class="setup-label">Checklist estructural (reglas locales) <span id="prompt-checklist-score" class="check-score"></span></div>
+          <div class="setup-help">Valida cobertura explicita RCTF + criterios multimodales para Gemma Vision. Complementa (no sustituye) la revision semantica con Gemma.</div>
+          <div class="strict-toolbar">
+            <label class="strict-toggle" for="strict-mode-toggle">
+              <input id="strict-mode-toggle" type="checkbox">
+              <span>Modo estricto (bloquea iniciar si faltan criterios criticos)</span>
+            </label>
+            <div class="strict-actions">
+              <button class="btn-ghost" type="button" id="improve-prompt-btn">Mejorar con Gemma</button>
+              <button class="btn-ghost" type="button" id="review-prompt-btn">Revisar prompt</button>
+            </div>
+          </div>
+          <ul class="prompt-checklist" id="prompt-checklist">
+            <li class="check-item" id="check-role">
+              <span class="check-state" id="check-role-state">○</span>
+              <span class="check-title">Rol explicito y especializado</span>
+              <span class="check-help" data-tooltip="Define quien es el asistente y su especialidad concreta. Un rol generico produce respuestas ambiguas; un rol especifico mejora coherencia y criterio.">?</span>
+            </li>
+            <li class="check-item" id="check-context">
+              <span class="check-state" id="check-context-state">○</span>
+              <span class="check-title">Contexto multimodal y limites</span>
+              <span class="check-help" data-tooltip="Aclara que trabajara con imagenes, texto y/o PDF, y fija limites como no inventar. Esto reduce alucinaciones cuando la evidencia visual es incompleta.">?</span>
+            </li>
+            <li class="check-item" id="check-task">
+              <span class="check-state" id="check-task-state">○</span>
+              <span class="check-title">Tarea operativa y pasos</span>
+              <span class="check-help" data-tooltip="Indica objetivo principal y secuencia de trabajo (observar, extraer, validar, resumir). Cuanto mas operativo, menos dispersion en la respuesta.">?</span>
+            </li>
+            <li class="check-item" id="check-format">
+              <span class="check-state" id="check-format-state">○</span>
+              <span class="check-title">Formato de salida verificable</span>
+              <span class="check-help" data-tooltip="Especifica formato exacto (JSON, tabla o secciones fijas). Un formato verificable permite integrar la salida en flujos automaticos y facilita QA.">?</span>
+            </li>
+            <li class="check-item" id="check-uncertainty">
+              <span class="check-state" id="check-uncertainty-state">○</span>
+              <span class="check-title">Manejo de incertidumbre (confidence)</span>
+              <span class="check-help" data-tooltip="Exige confidence por hallazgo y reglas para evidencia insuficiente. Esto evita conclusiones tajantes cuando el contenido es borroso o parcial.">?</span>
+            </li>
+            <li class="check-item" id="check-clarify">
+              <span class="check-state" id="check-clarify-state">○</span>
+              <span class="check-title">Regla de pedir aclaraciones</span>
+              <span class="check-help" data-tooltip="Cuando falte contexto, el modelo debe preguntar antes de concluir. Esta regla minimiza errores silenciosos y mejora utilidad en conversaciones largas.">?</span>
+            </li>
+          </ul>
+          <div id="prompt-validator-msg" class="validator-msg"></div>
+          <div class="ai-review-box" id="ai-review-box">
+            <div class="setup-label">Revision semantica con Gemma</div>
+            <div id="ai-review-status" class="ai-review-status">Aun no ejecutada.</div>
+            <div class="ai-review-toolbar">
+              <div class="ai-tabs">
+                <button type="button" class="ai-tab active" id="ai-tab-visual">Visual</button>
+                <button type="button" class="ai-tab" id="ai-tab-json">JSON</button>
+                <button type="button" class="ai-tab" id="ai-tab-text">Texto</button>
+              </div>
+              <div class="ai-actions">
+                <button type="button" class="btn-ghost" id="ai-apply-btn" disabled>Aplicar mejora de Gemma</button>
+                <button type="button" class="btn-ghost" id="ai-export-btn" disabled>Exportar preset JSON</button>
+              </div>
+            </div>
+
+            <div id="ai-review-visual" class="ai-review-panel"></div>
+            <pre id="ai-review-output-json" class="ai-review-output"></pre>
+            <pre id="ai-review-output-text" class="ai-review-output"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-actions">
+        <button class="btn-ghost" type="button" id="reset-prompt-btn">Restaurar preset</button>
+        <button class="btn-ghost" type="button" id="export-current-prompt-btn">Exportar mi prompt</button>
+        <button class="btn-primary" type="button" id="apply-profile-btn">Aplicar perfil</button>
+      </div>
+
+      </div><!-- #tab-advanced -->
+
+      <div class="setup-credits" role="contentinfo">
+        <div class="setup-credits-links">
+          <a href="https://www.linkedin.com/in/davidbueno/" target="_blank" rel="noopener">LinkedIn</a>
+          <a href="https://davidbuenov.com" target="_blank" rel="noopener">davidbuenov.com</a>
+          <a href="https://www.youtube.com/@davidbuenov" target="_blank" rel="noopener">YouTube</a>
+        </div>
+        <div class="setup-credits-note">⚡ Renderizado offline · Privacidad zero-trust · © 2026 David Bueno Vallejo</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chat -->
+<div class="chat" id="chat">
+  <div class="welcome" id="welcome">
+    <em>🔮</em>
+    <h2>Gemma 4 Vision</h2>
+    <p>Habla con el modelo multimodal local. Adjunta imágenes de diapositivas o
+       PDFs para analizarlos por página. Puedes pegar imágenes con Ctrl+V.</p>
+    <div class="tips">
+      <div class="chip" data-tip="Extrae todo el texto visible, detecta tablas y devuélvelo como JSON válido">OCR + JSON</div>
+      <div class="chip" data-tip="Analiza esta pantalla o captura de interfaz: objetivo, jerarquía visual, problemas de UX y mejoras prioritarias">Analizar UI</div>
+      <div class="chip" data-tip="Revisa esta diapositiva: mensaje principal, legibilidad, densidad de texto y mejoras de storytelling">Revisar diapositiva</div>
+      <div class="chip" data-tip="Identifica campos, importes, fechas y riesgos visibles en este documento y marca confidence por hallazgo">Documento y riesgos</div>
+      <div class="chip" data-tip="Describe solo lo que sea visualmente verificable y separa observaciones de inferencias">Observaciones vs inferencias</div>
+    </div>
+  </div>
+</div>
+
+<!-- Input -->
+<div class="input-area">
+  <div class="preview-strip" id="strip"></div>
+  <div class="input-row">
+    <button class="attach-btn" id="attach-btn" title="Adjuntar imagen o PDF (también puedes pegar con Ctrl+V o arrastrar)">📎</button>
+    <button class="attach-btn" id="cam-btn" title="Capturar foto con la cámara">📷</button>
+    <input type="file" id="file-input" accept="image/*,.pdf,application/pdf" multiple>
+    <textarea class="txt" id="txt"
+      placeholder="Escribe un mensaje… (Enter envía · Shift+Enter nueva línea)"
+      rows="1"></textarea>
+    <button class="send-btn" id="send-btn" title="Enviar">▶</button>
+  </div>
+  <div class="hint">Respuesta típica: 30–90 s · El historial se mantiene durante la sesion salvo que pulses Limpiar · llama-server en :8080</div>
+</div>
+
+<!-- Camera modal -->
+<div class="cam-modal" id="cam-modal">
+  <div class="cam-card">
+    <div class="cam-header">
+      <span class="cam-title">📷 Cámara</span>
+      <button class="cam-close" id="cam-close-btn" type="button" title="Cerrar cámara">✕</button>
+    </div>
+    <video class="cam-video" id="cam-video" autoplay playsinline muted></video>
+    <div class="cam-actions">
+      <button class="btn-primary" id="cam-capture-btn" type="button">Capturar foto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lb">
+  <img id="lb-img" src="" alt="">
+</div>
+
+<div class="drop-overlay" aria-hidden="true">
+  <div class="drop-overlay-box">
+    <div class="drop-overlay-title">Suelta tus archivos</div>
+    <div class="drop-overlay-sub">Imágenes o PDF para analizarlos con Gemma 4 Vision</div>
+  </div>
+</div>
+
+<footer class="app-footer" role="contentinfo">
+  <div class="social-links">
+    <a href="https://www.linkedin.com/in/davidbueno/" target="_blank" rel="noopener" title="LinkedIn" class="social-link linkedin">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
+      <span>LinkedIn</span>
+    </a>
+    <a href="https://davidbuenov.com" target="_blank" rel="noopener" title="Website" class="social-link website">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+      <span>Website</span>
+    </a>
+    <a href="https://www.youtube.com/@davidbuenov" target="_blank" rel="noopener" title="YouTube" class="social-link youtube">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.42a2.78 2.78 0 0 0-1.94 2C1 8.11 1 12 1 12s0 3.89.46 5.58a2.78 2.78 0 0 0 1.94 2c1.72.42 8.6.42 8.6.42s6.88 0 8.6-.42a2.78 2.78 0 0 0 1.94-2C23 15.89 23 12 23 12s0-3.89-.46-5.58z"></path><polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"></polygon></svg>
+      <span>YouTube</span>
+    </a>
+  </div>
+  <p>⚡ Renderizado offline. Privacidad zero-trust.</p>
+  <p><small>© 2026 gemma4-lab - David Bueno Vallejo</small></p>
+</footer>
+
+<script defer src="js/state.js"></script>
+<script defer src="js/prompt-setup.js"></script>
+<script defer src="js/ui.js"></script>
+<script defer src="js/media.js"></script>
+<script defer src="js/chat.js"></script>
+<script defer src="js/bootstrap.js"></script>
+</body>
+</html>
